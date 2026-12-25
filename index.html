@@ -56,6 +56,11 @@
         </div>
 
         <div id="scanner-view" class="scanner-view" hidden>
+          <label id="camera-picker" class="camera-picker" for="camera-select" hidden>
+            <span>Kamera wählen</span>
+            <select id="camera-select" aria-describedby="camera-help"></select>
+          </label>
+          <p id="camera-help" class="camera-help" hidden>Falls das Bild zu weitwinklig ist, wähle hier eine andere Linse (z. B. Hauptkamera oder 1x).</p>
           <div id="reader" class="reader" aria-label="QR-Code-Kamera"></div>
           <p class="helper-copy">QR-Code in den Rahmen halten.</p>
           <button id="retry-scan-button" class="button button-secondary retry-scan-button" type="button" hidden>Erneut versuchen</button>

@@ -11,6 +11,9 @@ const elements = {
   homeMessage: document.getElementById("home-message"),
   gameView: document.getElementById("game-view"),
   scannerView: document.getElementById("scanner-view"),
+  cameraPicker: document.getElementById("camera-picker"),
+  cameraSelect: document.getElementById("camera-select"),
+  cameraHelp: document.getElementById("camera-help"),
   retryScanButton: document.getElementById("retry-scan-button"),
   status: document.getElementById("status-text"),
   statusDot: document.getElementById("status-dot"),
@@ -35,6 +38,9 @@ const elements = {
 const state = {
   scanner: null,
   scannerRunning: false,
+  scannerStarting: false,
+  cameras: null,
+  selectedCameraId: "",
   started: false,
   loading: false,
   song: null,
@@ -333,44 +339,50 @@ async function togglePlayback() {
 }
 
 async function startScanner() {
-  if (!state.started || state.scannerRunning || state.song) return;
-  if (typeof Html5Qrcode === "undefined") {
-    try {
-      await loadScannerLibrary();
-    } catch {
-      setStatus("Scanner nicht verfügbar", "paused");
-      elements.scannerView.hidden = false;
-      elements.retryScanButton.hidden = false;
-      showMessage("Der QR-Scanner konnte nicht geladen werden. Stelle eine Internetverbindung her und versuche es erneut.", true);
-      return;
-    }
-  }
+  if (!state.started || state.scannerRunning || state.scannerStarting || state.song) return;
+  state.scannerStarting = true;
   elements.scannerView.hidden = false;
   elements.retryScanButton.hidden = true;
   setStatus("Kamera wird geöffnet …", "ready");
   try {
+    if (typeof Html5Qrcode === "undefined") {
+      await loadScannerLibrary();
+    }
+    if (!state.cameras) {
+      state.cameras = await discoverCameras();
+      populateCameraOptions();
+    }
     if (!state.scanner) state.scanner = new Html5Qrcode("reader", { verbose: false });
-    const cameraConfig = await chooseCamera();
+    const cameraConfig = state.selectedCameraId || { facingMode: "environment" };
     await state.scanner.start(
       cameraConfig,
-      { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
+      { fps: 10, qrbox: { width: getScanBoxSize(), height: getScanBoxSize() }, aspectRatio: 1 },
       handleScan,
       () => {}
     );
     state.scannerRunning = true;
     setStatus("Bereit zum Scannen", "ready");
-    showMessage(typeof cameraConfig === "string" ? "Ausgewählte Rückkamera aktiv – halte den Song-QR-Code in den Rahmen." : "Kamera aktiv – halte den Song-QR-Code in den Rahmen.", false);
+    showMessage(state.selectedCameraId ? `Kamera aktiv: ${getSelectedCameraLabel()}.` : "Automatische Rückkamera aktiv. Bei mehreren Linsen kannst du oben eine Kamera auswählen.", false);
   } catch (error) {
     elements.retryScanButton.hidden = false;
     const detail = error && error.message ? ` (${error.message})` : "";
-    setStatus("Kamera nicht verfügbar", "paused");
-    showMessage(`Kamerazugriff fehlgeschlagen. Erlaube Chrome den Kamerazugriff und öffne die App über HTTPS oder localhost.${detail}`, true);
+    const libraryUnavailable = typeof Html5Qrcode === "undefined";
+    setStatus(libraryUnavailable ? "Scanner nicht verfügbar" : "Kamera nicht verfügbar", "paused");
+    showMessage(libraryUnavailable
+      ? `Der QR-Scanner konnte nicht geladen werden. Prüfe deine Internetverbindung.${detail}`
+      : `Kamerazugriff fehlgeschlagen. Erlaube Chrome den Kamerazugriff und öffne die App über HTTPS oder localhost.${detail}`, true);
+  } finally {
+    state.scannerStarting = false;
   }
 }
 
-async function chooseCamera() {
+function getScanBoxSize() {
+  return Math.floor(Math.min(260, Math.max(180, window.innerWidth - 96)));
+}
+
+async function discoverCameras() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return { facingMode: "environment" };
+    return [];
   }
 
   let permissionStream;
@@ -383,28 +395,81 @@ async function chooseCamera() {
   }
 
   if (typeof navigator.mediaDevices.enumerateDevices !== "function") {
-    return { facingMode: "environment" };
+    return [];
   }
   const devices = await navigator.mediaDevices.enumerateDevices();
-  const rearCameras = devices.filter(device => {
-    const label = device.label.toLowerCase();
-    return device.kind === "videoinput" &&
-      /(back|rear|environment|rück|world)/i.test(label) &&
-      !/(ultra[\s-]?wide|ultrawide|0[.,]5\s*x|0[.,]5x)/i.test(label);
-  });
-  if (!rearCameras.length) return { facingMode: "environment" };
+  const cameras = devices.filter(device => device.kind === "videoinput");
+  const rearCameras = cameras.filter(device => isRearCamera(device.label));
+  const nonUltraWideRearCameras = rearCameras.filter(device => !isUltraWideCamera(device.label));
+  const preferredCameras = (nonUltraWideRearCameras.length ? nonUltraWideRearCameras : rearCameras)
+    .slice()
+    .sort((first, second) => cameraPreference(second.label) - cameraPreference(first.label));
+  state.selectedCameraId = preferredCameras.length ? preferredCameras[0].deviceId : "";
+  return cameras;
+}
 
-  rearCameras.sort((first, second) => cameraPreference(second.label) - cameraPreference(first.label));
-  return rearCameras[0].deviceId;
+function isRearCamera(label) {
+  return /(back|rear|environment|rück|world)/i.test(label);
+}
+
+function isUltraWideCamera(label) {
+  return /(ultra[\s-]?wide|ultrawide|0[.,]5\s*x|0[.,]5x)/i.test(label);
+}
+
+function populateCameraOptions() {
+  const options = state.cameras.slice().sort((first, second) => {
+    return Number(isRearCamera(second.label)) - Number(isRearCamera(first.label));
+  });
+  elements.cameraPicker.hidden = options.length < 2;
+  elements.cameraHelp.hidden = options.length < 2;
+  if (options.length < 2) return;
+
+  const automaticOption = document.createElement("option");
+  automaticOption.value = "";
+  automaticOption.textContent = "Automatisch (Rückkamera)";
+  elements.cameraSelect.replaceChildren(automaticOption);
+  options.forEach(camera => {
+    const option = document.createElement("option");
+    option.value = camera.deviceId;
+    const cameraIndex = state.cameras.indexOf(camera) + 1;
+    option.textContent = formatCameraLabel(camera.label, cameraIndex);
+    elements.cameraSelect.appendChild(option);
+  });
+  elements.cameraSelect.value = state.selectedCameraId;
+}
+
+function formatCameraLabel(label, index) {
+  if (isUltraWideCamera(label)) return "Ultraweitwinkel";
+  if (/(tele|zoom)/i.test(label)) return "Telekamera";
+  if (isRearCamera(label)) {
+    if (/(main|primary|standard|wide|1\s*x)/i.test(label)) return "Hauptkamera";
+    const cameraNumber = label.match(/(?:camera|cam)\s*(?:2\s*)?(\d+)/i);
+    return `Rückkamera ${cameraNumber ? cameraNumber[1] : index}`;
+  }
+  if (/front|user|front-facing/i.test(label)) return "Frontkamera";
+  return label || `Kamera ${index}`;
+}
+
+function getSelectedCameraLabel() {
+  const camera = state.cameras.find(item => item.deviceId === state.selectedCameraId);
+  return camera ? formatCameraLabel(camera.label, state.cameras.indexOf(camera) + 1) : "Rückkamera";
 }
 
 function cameraPreference(label) {
   let score = 0;
-  if (/(main|primary|standard|wide)/i.test(label) && !/ultra[\s-]?wide|ultrawide/i.test(label)) score += 20;
+  if (/(main|primary|standard|wide)/i.test(label) && !isUltraWideCamera(label)) score += 20;
+  if (isUltraWideCamera(label)) score -= 30;
   if (/(tele|zoom)/i.test(label)) score -= 10;
-  const cameraNumber = label.match(/camera\s*(\d+)/i);
+  const cameraNumber = label.match(/(?:camera|cam)\s*(?:2\s*)?(\d+)/i);
   if (cameraNumber) score -= Number(cameraNumber[1]);
   return score;
+}
+
+async function changeCamera() {
+  if (!state.started || state.song || state.scannerStarting) return;
+  state.selectedCameraId = elements.cameraSelect.value;
+  await stopScanner();
+  await startScanner();
 }
 
 let scannerLibraryPromise;
@@ -497,6 +562,7 @@ async function beginGame() {
 
 elements.startButton.addEventListener("click", beginGame);
 elements.retryScanButton.addEventListener("click", startScanner);
+elements.cameraSelect.addEventListener("change", changeCamera);
 elements.playButton.addEventListener("click", togglePlayback);
 elements.revealButton.addEventListener("click", () => {
   if (!state.song) return;

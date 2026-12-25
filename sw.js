@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "xmas-hitster-v1";
+const CACHE_NAME = "xmas-hitster-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -20,86 +20,87 @@
       <span class="edition">PRIVATE PARTY EDITION</span>
     </header>
 
-    <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">MUSIK · ERINNERUNGEN · WEIHNACHTEN</p>
-      <h1 id="page-title">Wie alt ist<br><span>dieser Hit?</span></h1>
-      <p class="intro-copy">Scannen, zuhören und den Song auf der Zeitlinie einordnen.</p>
-    </section>
-
-    <section class="game-panel" aria-label="Spielsteuerung">
-      <div class="status-row">
-        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
-        <p id="status-text" role="status" aria-live="polite">Bereit zum Starten</p>
-      </div>
-
-      <div id="start-view" class="start-view">
-        <div class="scan-placeholder" aria-hidden="true">
-          <span class="scan-corner corner-tl"></span>
-          <span class="scan-corner corner-tr"></span>
-          <span class="scan-spark">✦</span>
-          <span class="scan-corner corner-bl"></span>
-          <span class="scan-corner corner-br"></span>
-        </div>
-        <p class="helper-copy">Erst tippen, dann kann's losgehen – Android braucht deine Freigabe für Sensoren und Audio.</p>
-        <button id="start-button" class="button button-primary button-large" type="button">
-          Spiel starten <span aria-hidden="true">↗</span>
-          <small>Sensoren &amp; Audio aktivieren</small>
-        </button>
-      </div>
-
-      <div id="scanner-view" class="scanner-view" hidden>
-        <div id="reader" class="reader" aria-label="QR-Code-Kamera"></div>
-        <p class="helper-copy">Halte einen Song-QR-Code in den Rahmen.</p>
-      </div>
-
-      <section id="song-view" class="song-view" aria-label="Aktuelle Karte">
-        <div class="song-card">
-          <div class="card-art" id="card-art" aria-hidden="true">
-            <span>✦</span>
-            <span class="art-caption">MYSTERY<br>TRACK</span>
-          </div>
-          <div class="song-copy">
-            <p class="eyebrow">DEINE KARTE</p>
-            <h2 id="song-title">Noch kein Song</h2>
-            <p id="song-artist" class="song-artist">Scanne einen Weihnachts-Hit</p>
-            <p id="song-year" class="song-year"></p>
-          </div>
-        </div>
-        <div class="timer" aria-label="Vorschau-Timer">
-          <div class="timer-track"><div id="timer-progress" class="timer-progress"></div></div>
-          <div class="timer-labels"><span id="timer-state">WARTET AUF SONG</span><strong id="timer-value">00:30</strong></div>
-        </div>
-        <div class="player-controls">
-          <button id="play-button" class="button button-play" type="button" disabled>
-            <span id="play-icon" aria-hidden="true">▶</span>
-            <span id="play-label">Abspielen</span>
-          </button>
-          <button id="reveal-button" class="button button-secondary" type="button" disabled>Lösung anzeigen</button>
-        </div>
-        <button id="next-button" class="button button-next" type="button" disabled>
-          Nächste Karte scannen <span aria-hidden="true">→</span>
-        </button>
+    <section id="home-view" class="home-view" aria-labelledby="page-title">
+      <section class="intro">
+        <p class="eyebrow">MUSIK · ERINNERUNGEN · WEIHNACHTEN</p>
+        <h1 id="page-title">Wie alt ist<br><span>dieser Hit?</span></h1>
+        <p class="intro-copy">Scannen, zuhören und den Song auf der Zeitlinie einordnen.</p>
       </section>
 
-      <div class="sensor-row">
-        <label class="switch-label" for="sensor-toggle">
-          <span class="switch-copy"><strong>Umdreh-Erkennung</strong><small>Display nach unten = Play</small></span>
-          <input id="sensor-toggle" type="checkbox" role="switch" checked>
-          <span class="switch" aria-hidden="true"></span>
-        </label>
-      </div>
-      <p id="message" class="message" role="status" aria-live="polite"></p>
+      <section class="game-panel home-panel" aria-label="Spielstart">
+        <div class="home-art" aria-hidden="true">✦</div>
+        <p class="home-prompt">Bereit für eine Runde voller Weihnachts-Hits?</p>
+        <button id="start-button" class="button button-primary button-large" type="button">
+          Spiel starten <span aria-hidden="true">→</span>
+        </button>
+        <p class="helper-copy">Beim Start fragt dein Gerät nach Kamera- und Sensorfreigabe.</p>
+        <p id="home-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <details class="qr-help">
+        <summary>QR-Codes für eure Weihnachts-Hits erstellen</summary>
+        <div class="qr-help-content">
+          <p>Am einfachsten: kostenlos einen <strong>statischen Text-QR-Code</strong> erstellen (z. B. mit QRCode Monkey), als PNG oder SVG herunterladen und ausdrucken. Kein Login und kein dynamischer QR-Dienst nötig.</p>
+          <p>Als QR-Inhalt reicht <code>Wham! - Last Christmas</code>. Für ein festes Jahr oder eindeutige Schreibweisen kannst du auch JSON verwenden:</p>
+          <pre><code>{"artist":"Wham!","title":"Last Christmas","year":1984}</code></pre>
+          <p>Erstellt einen eigenen Code pro Song und testet den Ausdruck mit dieser App. Die App sucht die Vorschau bei iTunes; der QR-Code selbst enthält keine Musik.</p>
+        </div>
+      </details>
     </section>
 
-    <details class="qr-help">
-      <summary>QR-Codes für eure Weihnachts-Hits erstellen</summary>
-      <div class="qr-help-content">
-        <p>Am einfachsten: kostenlos einen <strong>statischen Text-QR-Code</strong> erstellen (z. B. mit QRCode Monkey), als PNG oder SVG herunterladen und ausdrucken. Kein Login und kein dynamischer QR-Dienst nötig.</p>
-        <p>Als QR-Inhalt reicht <code>Wham! - Last Christmas</code>. Für ein festes Jahr oder eindeutige Schreibweisen kannst du auch JSON verwenden:</p>
-        <pre><code>{"artist":"Wham!","title":"Last Christmas","year":1984}</code></pre>
-        <p>Erstellt einen eigenen Code pro Song und testet den Ausdruck mit dieser App. Die App sucht die Vorschau bei iTunes; der QR-Code selbst enthält keine Musik.</p>
-      </div>
-    </details>
+    <section id="game-view" class="game-view" aria-label="Spiel" hidden>
+      <section class="game-panel" aria-label="Spielsteuerung">
+        <div class="status-row">
+          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+          <p id="status-text" role="status" aria-live="polite">Bereit zum Starten</p>
+        </div>
+
+        <div id="scanner-view" class="scanner-view" hidden>
+          <div id="reader" class="reader" aria-label="QR-Code-Kamera"></div>
+          <p class="helper-copy">QR-Code in den Rahmen halten.</p>
+          <button id="retry-scan-button" class="button button-secondary retry-scan-button" type="button" hidden>Erneut versuchen</button>
+        </div>
+
+        <section id="song-view" class="song-view" aria-label="Aktuelle Karte">
+          <div class="song-card">
+            <div class="card-art" id="card-art" aria-hidden="true">
+              <span>✦</span>
+              <span class="art-caption">MYSTERY<br>TRACK</span>
+            </div>
+            <div class="song-copy">
+              <p class="eyebrow">DEINE KARTE</p>
+              <h2 id="song-title">Noch kein Song</h2>
+              <p id="song-artist" class="song-artist">Scanne einen Weihnachts-Hit</p>
+              <p id="song-year" class="song-year"></p>
+            </div>
+          </div>
+          <div class="timer" aria-label="Vorschau-Timer">
+            <div class="timer-track"><div id="timer-progress" class="timer-progress"></div></div>
+            <div class="timer-labels"><span id="timer-state">WARTET AUF SONG</span><strong id="timer-value">00:30</strong></div>
+          </div>
+          <div class="player-controls">
+            <button id="play-button" class="button button-play" type="button" disabled>
+              <span id="play-icon" aria-hidden="true">▶</span>
+              <span id="play-label">Abspielen</span>
+            </button>
+            <button id="reveal-button" class="button button-secondary" type="button" disabled>Lösung anzeigen</button>
+          </div>
+          <button id="next-button" class="button button-next" type="button" disabled>
+            <span aria-hidden="true">▣</span> Nächste Karte scannen <span aria-hidden="true">→</span>
+          </button>
+        </section>
+
+        <details class="game-settings">
+          <summary>Umdreh-Erkennung</summary>
+          <label class="switch-label" for="sensor-toggle">
+            <span class="switch-copy"><strong>Display nach unten = Play</strong><small>Automatisch abspielen und pausieren</small></span>
+            <input id="sensor-toggle" type="checkbox" role="switch" checked>
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+        </details>
+        <p id="game-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+    </section>
 
     <footer class="footer-note">Für private Spielrunden · Vorschauen von iTunes</footer>
   </main>

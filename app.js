@@ -7,11 +7,14 @@ const ITUNES_SEARCH_URL = "https://itunes.apple.com/search";
 
 const elements = {
   startButton: document.getElementById("start-button"),
-  startView: document.getElementById("start-view"),
+  homeView: document.getElementById("home-view"),
+  homeMessage: document.getElementById("home-message"),
+  gameView: document.getElementById("game-view"),
   scannerView: document.getElementById("scanner-view"),
+  retryScanButton: document.getElementById("retry-scan-button"),
   status: document.getElementById("status-text"),
   statusDot: document.getElementById("status-dot"),
-  message: document.getElementById("message"),
+  message: document.getElementById("game-message"),
   audio: document.getElementById("audio-player"),
   playButton: document.getElementById("play-button"),
   playIcon: document.getElementById("play-icon"),
@@ -52,6 +55,8 @@ const state = {
 function showMessage(text, isError) {
   elements.message.textContent = text;
   elements.message.classList.toggle("error", Boolean(isError));
+  elements.homeMessage.textContent = text;
+  elements.homeMessage.classList.toggle("error", Boolean(isError));
 }
 
 function setStatus(text, mode) {
@@ -333,38 +338,73 @@ async function startScanner() {
     try {
       await loadScannerLibrary();
     } catch {
-      state.started = false;
-      elements.startButton.disabled = false;
-      elements.startView.hidden = false;
-      elements.scannerView.hidden = true;
       setStatus("Scanner nicht verfügbar", "paused");
-      showMessage("Der QR-Scanner konnte nicht geladen werden. Stelle eine Internetverbindung her und tippe erneut auf „Nächste Karte scannen“.", true);
+      elements.scannerView.hidden = false;
+      elements.retryScanButton.hidden = false;
+      showMessage("Der QR-Scanner konnte nicht geladen werden. Stelle eine Internetverbindung her und versuche es erneut.", true);
       return;
     }
   }
-  elements.startView.hidden = true;
   elements.scannerView.hidden = false;
+  elements.retryScanButton.hidden = true;
   setStatus("Kamera wird geöffnet …", "ready");
   try {
     if (!state.scanner) state.scanner = new Html5Qrcode("reader", { verbose: false });
+    const cameraConfig = await chooseCamera();
     await state.scanner.start(
-      { facingMode: "environment" },
+      cameraConfig,
       { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
       handleScan,
       () => {}
     );
     state.scannerRunning = true;
     setStatus("Bereit zum Scannen", "ready");
-    showMessage("Kamera aktiv – halte den Song-QR-Code in den Rahmen.", false);
+    showMessage(typeof cameraConfig === "string" ? "Ausgewählte Rückkamera aktiv – halte den Song-QR-Code in den Rahmen." : "Kamera aktiv – halte den Song-QR-Code in den Rahmen.", false);
   } catch (error) {
-    elements.scannerView.hidden = true;
-    elements.startView.hidden = false;
-    state.started = false;
-    elements.startButton.disabled = false;
+    elements.retryScanButton.hidden = false;
     const detail = error && error.message ? ` (${error.message})` : "";
     setStatus("Kamera nicht verfügbar", "paused");
     showMessage(`Kamerazugriff fehlgeschlagen. Erlaube Chrome den Kamerazugriff und öffne die App über HTTPS oder localhost.${detail}`, true);
   }
+}
+
+async function chooseCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return { facingMode: "environment" };
+  }
+
+  let permissionStream;
+  try {
+    permissionStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } }
+    });
+  } finally {
+    if (permissionStream) permissionStream.getTracks().forEach(track => track.stop());
+  }
+
+  if (typeof navigator.mediaDevices.enumerateDevices !== "function") {
+    return { facingMode: "environment" };
+  }
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const rearCameras = devices.filter(device => {
+    const label = device.label.toLowerCase();
+    return device.kind === "videoinput" &&
+      /(back|rear|environment|rück|world)/i.test(label) &&
+      !/(ultra[\s-]?wide|ultrawide|0[.,]5\s*x|0[.,]5x)/i.test(label);
+  });
+  if (!rearCameras.length) return { facingMode: "environment" };
+
+  rearCameras.sort((first, second) => cameraPreference(second.label) - cameraPreference(first.label));
+  return rearCameras[0].deviceId;
+}
+
+function cameraPreference(label) {
+  let score = 0;
+  if (/(main|primary|standard|wide)/i.test(label) && !/ultra[\s-]?wide|ultrawide/i.test(label)) score += 20;
+  if (/(tele|zoom)/i.test(label)) score -= 10;
+  const cameraNumber = label.match(/camera\s*(\d+)/i);
+  if (cameraNumber) score -= Number(cameraNumber[1]);
+  return score;
 }
 
 let scannerLibraryPromise;
@@ -377,6 +417,9 @@ function loadScannerLibrary() {
       script.onload = () => typeof Html5Qrcode !== "undefined" ? resolve() : reject(new Error("Scanner-Bibliothek nicht verfügbar."));
       script.onerror = () => reject(new Error("Scanner-Bibliothek konnte nicht geladen werden."));
       document.head.appendChild(script);
+    }).catch(error => {
+      scannerLibraryPromise = null;
+      throw error;
     });
   }
   return scannerLibraryPromise;
@@ -437,6 +480,8 @@ async function beginGame() {
   if (state.started) return;
   state.started = true;
   elements.startButton.disabled = true;
+  elements.homeView.hidden = true;
+  elements.gameView.hidden = false;
   const orientationPermission = enableOrientationSensor();
   try {
     if (window.AudioContext || window.webkitAudioContext) {
@@ -447,11 +492,11 @@ async function beginGame() {
     showMessage("Audio konnte nicht aktiviert werden. Der Play-Button versucht es bei Bedarf erneut.", false);
   }
   await orientationPermission;
-  elements.startView.hidden = true;
   await startScanner();
 }
 
 elements.startButton.addEventListener("click", beginGame);
+elements.retryScanButton.addEventListener("click", startScanner);
 elements.playButton.addEventListener("click", togglePlayback);
 elements.revealButton.addEventListener("click", () => {
   if (!state.song) return;
